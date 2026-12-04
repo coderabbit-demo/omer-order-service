@@ -1,3 +1,6 @@
 # yaml-language-server: $schema=https://www.coderabbit.ai/integrations/schema.v2.json
 reviews:
   profile: chill
+  path_instructions:
+    - path: src/main/java/**/api/dto/**
+      instructions: This package is the published HTTP contract consumed by other services. Treat any field rename, removal, type change or nullability change as a breaking change, and name the consumers that must change with it.
