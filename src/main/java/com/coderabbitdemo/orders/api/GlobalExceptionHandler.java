@@ -2,6 +2,7 @@ package com.coderabbitdemo.orders.api;
 
 import com.coderabbitdemo.orders.service.InvalidStatusTransitionException;
 import com.coderabbitdemo.orders.service.OrderNotFoundException;
+import com.coderabbitdemo.orders.service.RefundNotAllowedException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ProblemDetail;
 import org.springframework.web.bind.MethodArgumentNotValidException;
@@ -22,6 +23,11 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(InvalidStatusTransitionException.class)
     public ProblemDetail handleBadTransition(InvalidStatusTransitionException ex) {
         return ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT, ex.getMessage());
+    }
+
+    @ExceptionHandler(RefundNotAllowedException.class)
+    public ProblemDetail handleRefundNotAllowed(RefundNotAllowedException ex) {
+        return ProblemDetail.forStatusAndDetail(HttpStatus.UNPROCESSABLE_ENTITY, ex.getMessage());
     }
 
     @ExceptionHandler(IllegalArgumentException.class)

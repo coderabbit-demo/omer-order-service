@@ -5,6 +5,8 @@ import com.coderabbitdemo.orders.domain.Order;
 import com.coderabbitdemo.orders.domain.OrderLine;
 import com.coderabbitdemo.orders.domain.OrderStatus;
 import com.coderabbitdemo.orders.pricing.PricingCalculator;
+import com.coderabbitdemo.orders.refund.RefundPolicy;
+import com.coderabbitdemo.orders.refund.RefundQuote;
 import com.coderabbitdemo.orders.repository.OrderRepository;
 import org.springframework.stereotype.Service;
 
@@ -28,10 +30,13 @@ public class OrderService {
 
     private final OrderRepository repository;
     private final PricingCalculator pricingCalculator;
+    private final RefundPolicy refundPolicy;
 
-    public OrderService(OrderRepository repository, PricingCalculator pricingCalculator) {
+    public OrderService(OrderRepository repository, PricingCalculator pricingCalculator,
+                        RefundPolicy refundPolicy) {
         this.repository = repository;
         this.pricingCalculator = pricingCalculator;
+        this.refundPolicy = refundPolicy;
     }
 
     public Order create(CreateOrderRequest request) {
@@ -71,6 +76,23 @@ public class OrderService {
         }
 
         return repository.save(order.withStatus(newStatus));
+    }
+
+    /**
+     * Refunds an order according to {@link RefundPolicy} and marks it REFUNDED.
+     *
+     * @return the quote that was applied
+     */
+    public RefundQuote refund(UUID id) {
+        Order order = findById(id);
+
+        RefundQuote quote = refundPolicy.quoteFor(order, Instant.now());
+        if (!quote.allowed()) {
+            throw new RefundNotAllowedException(id, quote.reason());
+        }
+
+        repository.save(order.withStatus(OrderStatus.REFUNDED));
+        return quote;
     }
 
     public void cancel(UUID id) {

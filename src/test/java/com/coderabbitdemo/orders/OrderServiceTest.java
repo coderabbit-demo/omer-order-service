@@ -5,6 +5,7 @@ import com.coderabbitdemo.orders.api.dto.OrderLineDto;
 import com.coderabbitdemo.orders.domain.Order;
 import com.coderabbitdemo.orders.domain.OrderStatus;
 import com.coderabbitdemo.orders.pricing.PricingCalculator;
+import com.coderabbitdemo.orders.refund.RefundPolicy;
 import com.coderabbitdemo.orders.repository.OrderRepository;
 import com.coderabbitdemo.orders.service.InvalidStatusTransitionException;
 import com.coderabbitdemo.orders.service.OrderNotFoundException;
@@ -26,7 +27,7 @@ class OrderServiceTest {
 
     @BeforeEach
     void setUp() {
-        service = new OrderService(new OrderRepository(), new PricingCalculator());
+        service = new OrderService(new OrderRepository(), new PricingCalculator(), new RefundPolicy());
     }
 
     private CreateOrderRequest sampleRequest() {
