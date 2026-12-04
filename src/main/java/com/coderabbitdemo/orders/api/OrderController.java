@@ -1,7 +1,9 @@
 package com.coderabbitdemo.orders.api;
 
 import com.coderabbitdemo.orders.api.dto.CreateOrderRequest;
+import com.coderabbitdemo.orders.api.dto.OrderEventDto;
 import com.coderabbitdemo.orders.api.dto.OrderResponse;
+import com.coderabbitdemo.orders.audit.OrderEventLog;
 import com.coderabbitdemo.orders.api.dto.UpdateStatusRequest;
 import com.coderabbitdemo.orders.domain.Order;
 import com.coderabbitdemo.orders.service.OrderService;
@@ -33,9 +35,11 @@ import java.util.UUID;
 public class OrderController {
 
     private final OrderService orderService;
+    private final OrderEventLog eventLog;
 
-    public OrderController(OrderService orderService) {
+    public OrderController(OrderService orderService, OrderEventLog eventLog) {
         this.orderService = orderService;
+        this.eventLog = eventLog;
     }
 
     /** Create a new order. Returns 201 with a Location header. */
@@ -71,6 +75,21 @@ public class OrderController {
             @Valid @RequestBody UpdateStatusRequest request) {
 
         return OrderResponse.from(orderService.updateStatus(id, request.status()));
+    }
+
+    /** The history of one order, newest last. Optionally filtered by event type. */
+    @GetMapping("/{id}/events")
+    public List<OrderEventDto> events(
+            @PathVariable UUID id,
+            @RequestParam(required = false) String type) {
+
+        orderService.findById(id);
+
+        List<com.coderabbitdemo.orders.audit.OrderEvent> found = type == null || type.isBlank()
+                ? eventLog.findByOrderId(id)
+                : eventLog.findByOrderIdAndType(id, type);
+
+        return found.stream().map(OrderEventDto::from).toList();
     }
 
     /** Cancel an order. */
