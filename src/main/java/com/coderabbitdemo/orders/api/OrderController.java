@@ -2,6 +2,8 @@ package com.coderabbitdemo.orders.api;
 
 import com.coderabbitdemo.orders.api.dto.CreateOrderRequest;
 import com.coderabbitdemo.orders.api.dto.OrderResponse;
+import com.coderabbitdemo.orders.api.dto.RefundResponse;
+import com.coderabbitdemo.orders.refund.RefundQuote;
 import com.coderabbitdemo.orders.api.dto.UpdateStatusRequest;
 import com.coderabbitdemo.orders.domain.Order;
 import com.coderabbitdemo.orders.service.OrderService;
@@ -71,6 +73,20 @@ public class OrderController {
             @Valid @RequestBody UpdateStatusRequest request) {
 
         return OrderResponse.from(orderService.updateStatus(id, request.status()));
+    }
+
+    /** Refund an order. The amount returned depends on status and age. */
+    @PostMapping("/{id}/refund")
+    public RefundResponse refund(@PathVariable UUID id) {
+        RefundQuote quote = orderService.refund(id);
+        Order order = orderService.findById(id);
+
+        return new RefundResponse(
+                id,
+                order.status().name(),
+                quote.refundAmount(),
+                quote.restockingFee(),
+                order.currency());
     }
 
     /** Cancel an order. */
