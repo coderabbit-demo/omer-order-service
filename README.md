@@ -1,0 +1,133 @@
+# order-service
+
+Spring Boot service that owns **orders**. It is the **producer** in a two-service
+pair; `fulfilment-service` is the consumer that calls it.
+
+This README states what the code is *supposed* to do. It is the reference a
+reviewer — human or CodeRabbit — should judge the code against. If the code and
+this file disagree, one of them is a bug.
+
+- Java 21, Spring Boot 3.3.5, Maven
+- Runs on **port 8080**
+- In-memory storage only; no database, no auth, no persistence across restarts
+
+---
+
+## What it is for
+
+A customer creates an order with one or more lines. The service prices it,
+holds it through a small lifecycle, and exposes it over HTTP so other services
+can act on it.
+
+---
+
+## The published contract
+
+`api/dto/OrderResponse` is the **public API shape**. Other services depend on
+it over the network, with no shared library and no compile-time link.
+
+| Field | Type | Notes |
+|---|---|---|
+| `id` | UUID | assigned on create |
+| `customerId` | String | as supplied |
+| `lines` | array | sku, quantity, unitPrice |
+| `status` | String | name of the `OrderStatus` enum |
+| `totalAmount` | BigDecimal | priced by the service, not the caller |
+| `currency` | String | as supplied |
+| `createdAt` / `updatedAt` | Instant | UTC |
+
+**Rule:** renaming, removing, retyping or making nullable any field here is a
+**breaking change**, regardless of how small the diff looks. Nothing inside this
+repository will fail if you do it. The failure happens in a different repository.
+
+---
+
+## Business rules
+
+**Pricing** (`pricing/PricingCalculator`)
+
+- A line total is `quantity x unitPrice`.
+- Subtotal is the sum of line totals.
+- If the subtotal is **£500 or more**, a **5% bulk discount** applies.
+- All money is `BigDecimal`. Rounding is **HALF_UP to 2 decimal places, applied
+  once, at the end** — never per line, never with `double` or `float`.
+
+**Order lifecycle** (`service/OrderService`)
+
+```
+PENDING ──→ CONFIRMED ──→ SHIPPED
+   │             │
+   └──→ CANCELLED ←┘
+```
+
+- `SHIPPED` and `CANCELLED` are terminal.
+- Every transition goes through the `ALLOWED_TRANSITIONS` map. A new
+  `OrderStatus` value that is not added to that map is a bug, even though it
+  compiles.
+- An illegal transition returns **409**, never a silent no-op.
+
+**Validation** (`domain/`)
+
+- `quantity` must be greater than zero.
+- `unitPrice` must not be negative.
+- An order must have at least one line.
+- These invariants are enforced in the records' compact constructors, so an
+  invalid object cannot exist. Moving validation out to the controller would
+  weaken that.
+
+---
+
+## Endpoints
+
+| Method | Path | Does |
+|---|---|---|
+| `POST` | `/api/orders` | Create. Returns **201** + `Location` |
+| `GET` | `/api/orders/{id}` | Fetch one. **404** if unknown |
+| `GET` | `/api/orders?customerId=` | List, optionally filtered |
+| `PATCH` | `/api/orders/{id}/status` | Transition. **409** if not allowed |
+| `DELETE` | `/api/orders/{id}` | Cancel. **204** |
+
+**Errors** are RFC 7807 `ProblemDetail`, via `GlobalExceptionHandler`:
+
+| Condition | Status |
+|---|---|
+| Order not found | 404 |
+| Illegal status transition | 409 |
+| Bad request body | 400, listing every field error at once |
+
+---
+
+## Running it
+
+```bash
+export JAVA_HOME="$HOME/.local/tools/jdk-21.0.13.1+2/Contents/Home"
+export PATH="$JAVA_HOME/bin:$HOME/.local/tools/apache-maven-3.9.9/bin:$PATH"
+mvn spring-boot:run
+```
+
+Tests: `mvn test` — 9 tests covering pricing and the lifecycle rules.
+
+---
+
+## Known, deliberate limitations
+
+These are **choices, not oversights**. A review that flags them is not wrong,
+but they are out of scope for a demo repository:
+
+- `OrderRepository` is an in-memory `ConcurrentHashMap`. No database.
+- No authentication, authorisation, rate limiting or audit log.
+- No idempotency key on create.
+- No pagination on the list endpoint.
+- Currency is only pattern-checked as three uppercase letters; it is not
+  validated against the real ISO-4217 list, so `ZZZ` is accepted.
+- Discount thresholds are constants, not configuration.
+
+---
+
+## Why this repository exists
+
+It is one half of a demo about **cross-repository review**. The other half is
+`fulfilment-service`, which maintains its own hand-written copy of
+`OrderResponse`. A one-line, perfectly reasonable rename in this repository
+breaks that service at runtime, with a green build and a green test suite on
+both sides. See `DEMO.md` alongside these repositories for the run-sheet.
