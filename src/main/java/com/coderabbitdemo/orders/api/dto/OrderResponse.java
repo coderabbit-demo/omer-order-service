@@ -22,7 +22,7 @@ public record OrderResponse(
         String customerId,
         List<OrderLineDto> lines,
         String status,
-        BigDecimal totalAmount,
+        BigDecimal total,
         String currency,
         Instant createdAt,
         Instant updatedAt) {
