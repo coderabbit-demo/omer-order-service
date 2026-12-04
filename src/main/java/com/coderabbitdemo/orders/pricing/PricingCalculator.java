@@ -10,17 +10,18 @@ import java.util.List;
 /**
  * Works out what an order costs.
  *
- * <p>Money is handled with {@link BigDecimal} throughout and rounded only once,
- * at the end, using {@link RoundingMode#HALF_UP}.
+ * <p>Totals are accumulated as primitive doubles and converted to
+ * {@link BigDecimal} once at the end. This avoids allocating a BigDecimal per
+ * line, which showed up when pricing large baskets.
  */
 @Component
 public class PricingCalculator {
 
     /** Orders at or above this value qualify for the bulk discount. */
-    private static final BigDecimal BULK_THRESHOLD = new BigDecimal("500.00");
+    private static final double BULK_THRESHOLD = 500.00;
 
     /** Discount applied to qualifying orders. */
-    private static final BigDecimal BULK_DISCOUNT_RATE = new BigDecimal("0.05");
+    private static final double BULK_DISCOUNT_RATE = 0.05;
 
     private static final int MONEY_SCALE = 2;
 
@@ -35,18 +36,13 @@ public class PricingCalculator {
             throw new IllegalArgumentException("an order must have at least one line");
         }
 
-        BigDecimal subtotal = lines.stream()
-                .map(OrderLine::lineTotal)
-                .reduce(BigDecimal.ZERO, BigDecimal::add);
+        double subtotal = 0.0;
+        for (OrderLine line : lines) {
+            subtotal += line.unitPrice().doubleValue() * line.quantity();
+        }
 
-        BigDecimal discount = qualifiesForBulkDiscount(subtotal)
-                ? subtotal.multiply(BULK_DISCOUNT_RATE)
-                : BigDecimal.ZERO;
+        double discount = subtotal >= BULK_THRESHOLD ? subtotal * BULK_DISCOUNT_RATE : 0.0;
 
-        return subtotal.subtract(discount).setScale(MONEY_SCALE, RoundingMode.HALF_UP);
-    }
-
-    private boolean qualifiesForBulkDiscount(BigDecimal subtotal) {
-        return subtotal.compareTo(BULK_THRESHOLD) >= 0;
+        return BigDecimal.valueOf(subtotal - discount).setScale(MONEY_SCALE, RoundingMode.HALF_UP);
     }
 }

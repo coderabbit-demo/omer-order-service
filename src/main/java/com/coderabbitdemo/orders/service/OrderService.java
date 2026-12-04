@@ -9,11 +9,7 @@ import com.coderabbitdemo.orders.repository.OrderRepository;
 import org.springframework.stereotype.Service;
 
 import java.time.Instant;
-import java.util.EnumSet;
-import java.util.List;
-import java.util.Map;
-import java.util.Set;
-import java.util.UUID;
+import java.util.*;
 
 /** Business rules for creating and transitioning orders. */
 @Service
@@ -35,6 +31,7 @@ public class OrderService {
     }
 
     public Order create(CreateOrderRequest request) {
+        System.out.println("creating order for customer " + request.customerId());
         List<OrderLine> lines = request.lines().stream()
                 .map(dto -> new OrderLine(dto.sku(), dto.quantity(), dto.unitPrice()))
                 .toList();
