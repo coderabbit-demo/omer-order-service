@@ -1,6 +1,8 @@
 package com.coderabbitdemo.orders.service;
 
 import com.coderabbitdemo.orders.api.dto.CreateOrderRequest;
+import com.coderabbitdemo.orders.audit.OrderEvent;
+import com.coderabbitdemo.orders.audit.OrderEventLog;
 import com.coderabbitdemo.orders.domain.Order;
 import com.coderabbitdemo.orders.domain.OrderLine;
 import com.coderabbitdemo.orders.domain.OrderStatus;
@@ -28,10 +30,13 @@ public class OrderService {
 
     private final OrderRepository repository;
     private final PricingCalculator pricingCalculator;
+    private final OrderEventLog eventLog;
 
-    public OrderService(OrderRepository repository, PricingCalculator pricingCalculator) {
+    public OrderService(OrderRepository repository, PricingCalculator pricingCalculator,
+                        OrderEventLog eventLog) {
         this.repository = repository;
         this.pricingCalculator = pricingCalculator;
+        this.eventLog = eventLog;
     }
 
     public Order create(CreateOrderRequest request) {
@@ -49,6 +54,9 @@ public class OrderService {
                 request.currency(),
                 now,
                 now);
+
+        eventLog.record(OrderEvent.of(order.id(), "ORDER_CREATED",
+                "order created with " + lines.size() + " line(s)"));
 
         return repository.save(order);
     }
@@ -69,6 +77,9 @@ public class OrderService {
         if (!ALLOWED_TRANSITIONS.getOrDefault(order.status(), Set.of()).contains(newStatus)) {
             throw new InvalidStatusTransitionException(order.status(), newStatus);
         }
+
+        eventLog.record(OrderEvent.of(id, "STATUS_CHANGED",
+                order.status() + " -> " + newStatus));
 
         return repository.save(order.withStatus(newStatus));
     }
