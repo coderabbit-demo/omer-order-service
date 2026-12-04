@@ -29,6 +29,12 @@ public class OrderEventLog {
                 .toList();
     }
 
+    public List<OrderEvent> findByOrderIdAndType(UUID orderId, String type) {
+        return findByOrderId(orderId).stream()
+                .filter(event -> event.type().equalsIgnoreCase(type))
+                .toList();
+    }
+
     public List<OrderEvent> findAll() {
         return List.copyOf(events);
     }
