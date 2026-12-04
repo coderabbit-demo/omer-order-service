@@ -15,9 +15,6 @@ public record OrderLine(String sku, int quantity, BigDecimal unitPrice) {
         if (sku == null || sku.isBlank()) {
             throw new IllegalArgumentException("sku must not be blank");
         }
-        if (quantity <= 0) {
-            throw new IllegalArgumentException("quantity must be positive, got " + quantity);
-        }
         if (unitPrice == null || unitPrice.signum() < 0) {
             throw new IllegalArgumentException("unitPrice must not be negative");
         }
