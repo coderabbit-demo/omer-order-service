@@ -4,6 +4,7 @@ import com.coderabbitdemo.orders.api.dto.CreateOrderRequest;
 import com.coderabbitdemo.orders.api.dto.OrderLineDto;
 import com.coderabbitdemo.orders.domain.Order;
 import com.coderabbitdemo.orders.domain.OrderStatus;
+import com.coderabbitdemo.orders.audit.OrderEventLog;
 import com.coderabbitdemo.orders.pricing.PricingCalculator;
 import com.coderabbitdemo.orders.repository.OrderRepository;
 import com.coderabbitdemo.orders.service.InvalidStatusTransitionException;
@@ -26,7 +27,7 @@ class OrderServiceTest {
 
     @BeforeEach
     void setUp() {
-        service = new OrderService(new OrderRepository(), new PricingCalculator());
+        service = new OrderService(new OrderRepository(), new PricingCalculator(), new OrderEventLog());
     }
 
     private CreateOrderRequest sampleRequest() {
