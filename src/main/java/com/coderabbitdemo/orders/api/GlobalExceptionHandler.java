@@ -1,5 +1,6 @@
 package com.coderabbitdemo.orders.api;
 
+import com.coderabbitdemo.orders.exports.ExportNotFoundException;
 import com.coderabbitdemo.orders.service.InvalidStatusTransitionException;
 import com.coderabbitdemo.orders.service.OrderNotFoundException;
 import org.springframework.http.HttpStatus;
@@ -16,6 +17,11 @@ public class GlobalExceptionHandler {
 
     @ExceptionHandler(OrderNotFoundException.class)
     public ProblemDetail handleNotFound(OrderNotFoundException ex) {
+        return ProblemDetail.forStatusAndDetail(HttpStatus.NOT_FOUND, ex.getMessage());
+    }
+
+    @ExceptionHandler(ExportNotFoundException.class)
+    public ProblemDetail handleExportNotFound(ExportNotFoundException ex) {
         return ProblemDetail.forStatusAndDetail(HttpStatus.NOT_FOUND, ex.getMessage());
     }
 
