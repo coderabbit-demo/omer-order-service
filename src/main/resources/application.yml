@@ -7,6 +7,14 @@ spring:
   jackson:
     default-property-inclusion: non_null
 
+orders:
+  exports:
+    dir: ${java.io.tmpdir}/order-exports
+
+finance:
+  # Set FINANCE_API_KEY in each environment; the default is for local runs.
+  api-key: ${FINANCE_API_KEY:finance-local-dev}
+
 logging:
   level:
     com.coderabbitdemo.orders: DEBUG

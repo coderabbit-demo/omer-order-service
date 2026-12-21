@@ -86,6 +86,9 @@ PENDING ──→ CONFIRMED ──→ SHIPPED
 | `GET` | `/api/orders?customerId=` | List, optionally filtered |
 | `PATCH` | `/api/orders/{id}/status` | Transition. **409** if not allowed |
 | `DELETE` | `/api/orders/{id}` | Cancel. **204** |
+| `POST` | `/api/exports` | Write orders to CSV for finance. **201** + file name |
+| `GET` | `/api/exports/download?file=` | Download a finished export. **404** if unknown |
+| `POST` | `/api/reconciliation` | Match a camt.053 bank statement against orders |
 
 **Errors** are RFC 7807 `ProblemDetail`, via `GlobalExceptionHandler`:
 
@@ -93,6 +96,9 @@ PENDING ──→ CONFIRMED ──→ SHIPPED
 |---|---|
 | Order not found | 404 |
 | Illegal status transition | 409 |
+| Export file not found | 404 |
+| Missing or wrong finance API key | 401 |
+| Bank statement is not valid XML | 400 |
 | Bad request body | 400, listing every field error at once |
 
 ---
@@ -105,7 +111,45 @@ export PATH="$JAVA_HOME/bin:$HOME/.local/tools/apache-maven-3.9.9/bin:$PATH"
 mvn spring-boot:run
 ```
 
-Tests: `mvn test` — 9 tests covering pricing and the lifecycle rules.
+Tests: `mvn test` — covers pricing, the lifecycle rules and the finance export.
+
+---
+
+## Finance exports
+
+`POST /api/exports` writes the matching orders to a CSV in `orders.exports.dir`
+and returns its file name. finance-reporting passes a `callbackUrl` so it is told
+when the file is ready, then downloads it from `GET /api/exports/download`.
+
+```json
+{
+  "customerId": "CUST-1",
+  "fileNameTemplate": "orders-${date:yyyy-MM-dd}",
+  "compress": true,
+  "callbackUrl": "https://finance-reporting.internal/hooks/exports"
+}
+```
+
+The callback is signed with HMAC-SHA256 in the `X-Export-Signature` header.
+
+## Payment reconciliation
+
+Finance upload the day's ISO 20022 camt.053 bank statement to
+`POST /api/reconciliation` (`Content-Type: application/xml`). Customers are asked
+to use their order id as the payment reference. Each credit entry is matched on
+that reference, and the report lists:
+
+- `matched`: orders paid in full, in the right currency
+- `mismatched`: orders paid the wrong amount or currency
+- `unmatchedReferences`: payments we could not tie to an order
+
+It is read-only for now: nothing changes an order's status yet.
+
+## Finance API key
+
+`/api/exports` and `/api/reconciliation` expose every customer's orders and
+payments, so they require the `X-Finance-Api-Key` header. Set `FINANCE_API_KEY`
+in each environment. The order endpoints stay open.
 
 ---
 
@@ -115,7 +159,8 @@ These are **choices, not oversights**. A review that flags them is not wrong,
 but they are out of scope for a demo repository:
 
 - `OrderRepository` is an in-memory `ConcurrentHashMap`. No database.
-- No authentication, authorisation, rate limiting or audit log.
+- No authentication on the order endpoints, and no authorisation, rate limiting
+  or audit log. The finance endpoints use a shared API key.
 - No idempotency key on create.
 - No pagination on the list endpoint.
 - Currency is only pattern-checked as three uppercase letters; it is not
